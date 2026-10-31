@@ -2,7 +2,8 @@
 setlocal
 title Road Camera Simulator
 
-set "PROJECT_DIR=D:\luan-zhixun"
+set "PROJECT_DIR=%~dp0"
+if "%PROJECT_DIR:~-1%"=="\" set "PROJECT_DIR=%PROJECT_DIR:~0,-1%"
 set "LAUNCHER=%PROJECT_DIR%\camera-sim\start.py"
 
 if not exist "%LAUNCHER%" (
