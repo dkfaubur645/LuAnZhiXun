@@ -14,16 +14,25 @@ if not exist "%LAUNCHER%" (
 
 cd /d "%PROJECT_DIR%"
 
+set "PYTHON_CMD="
 where python >nul 2>&1
-if errorlevel 1 (
+if not errorlevel 1 (
+    python -c "import sys" >nul 2>&1
+    if not errorlevel 1 set "PYTHON_CMD=python"
+)
+
+if not defined PYTHON_CMD (
     where py >nul 2>&1
-    if errorlevel 1 (
-        echo [ERROR] Python was not found.
-        goto :end
+    if not errorlevel 1 (
+        py -3 -c "import sys" >nul 2>&1
+        if not errorlevel 1 set "PYTHON_CMD=py -3"
     )
-    set "PYTHON_CMD=py -3"
-) else (
-    set "PYTHON_CMD=python"
+)
+
+if not defined PYTHON_CMD (
+    echo [ERROR] Python 3 was not found.
+    echo Install Python 3.10 or later, then try again.
+    goto :end
 )
 
 echo.
