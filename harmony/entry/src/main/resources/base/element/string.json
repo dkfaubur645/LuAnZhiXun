@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "module description"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "道路病害识别与风险治理"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "路安智巡"
+    },
+    {
+      "name": "camera_reason",
+      "value": "拍摄道路照片用于病害识别"
+    }
+  ]
+}

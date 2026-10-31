@@ -1,0 +1,58 @@
+# Runtime logs
+*.log
+*.err
+*.out
+ai-service/.ai_launched_pid
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Large model weights (distributed separately)
+models/**/*.pt
+
+# Presentation, video and submission artifacts
+ppt-work/
+*.pptx
+*.docx
+*.pdf
+*.mp4
+*.mov
+*.avi
+*.mkv
+
+# Java / Maven
+backend/target/
+*.class
+
+# Web build dependencies and output
+admin-vue/node_modules/
+admin-vue/dist/
+
+# HarmonyOS tooling and build output
+harmony/.hvigor/
+harmony/oh_modules/
+harmony/**/build/
+train/runs/
+
+# Runtime uploads and local data
+uploads/*
+backend/uploads/*
+!uploads/.gitkeep
+!backend/uploads/.gitkeep
+backups/
+backend/backups/
+sql/_business_backup_*.json
+sql/_mock_backup_*.json
+
+# Local verification artifacts
+jscrash*.log
+luan_*.jpeg
+luan_*.json
+
+# Editors
+.idea/
+*.iml

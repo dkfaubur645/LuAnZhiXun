@@ -1,0 +1,62 @@
+server:
+  port: 8081
+spring:
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+  datasource:
+    url: jdbc:mysql://localhost:3306/luan_zhixun?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: ${DB_PASSWORD:123456}   # 本地开发默认值, 部署时用环境变量覆盖
+  # ===== Spring AI：视觉大模型复核层（业务代码只依赖 ChatClient 抽象）=====
+  ai:
+    # 视觉复核：阿里云百炼 DashScope 的 OpenAI 兼容端点 + 视觉大模型
+    # 实测可用性与延迟（同一帧 512px、同一精简 prompt）：
+    #   qwen3.8-max       30~48 s  较慢，旗舰推理
+    #   qwen3.8-flash     10~26 s  ★默认，速度与质量平衡，描述准确
+    #   qwen-vl-max       404 已下线 / qwen-vl-max-latest 403 无权限 / qwen-vl-plus 404 不存在
+    # 换其他视觉模型（如 GPT-4o、GLM-4V）只需改这里的 base-url / api-key / model
+    openai:
+      base-url: ${VISION_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode}
+      api-key: ${VISION_API_KEY:}
+      chat:
+        options:
+          model: ${VISION_MODEL:qwen3.8-flash}
+          temperature: 0.2
+          # 输出 token 是视觉复核延迟的第一大因素：500tok 实测比 160tok 慢 3 倍以上。
+          # JSON 五个短字段实际只需百余 token，给 200 已足够。
+          max-tokens: 200
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    # 不在控制台打印每条 SQL（演示时日志更干净）。
+    # 需要排查 SQL 时启动加：--logging.level.com.luan.mapper=debug
+    # 或临时改回 log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+luan:
+  upload-dir: ./uploads
+  jwt-secret: ${JWT_SECRET:luan-zhixun-dev-secret-key-please-override-in-prod-32bytes}
+  jwt-expire-hours: 24
+  camera:
+    gateway-url: ${CAMERA_GATEWAY_URL:http://localhost:8400}
+    ingest-self-url: ${CAMERA_INGEST_SELF_URL:http://localhost:8081}
+    frame-interval-seconds: ${CAMERA_FRAME_INTERVAL:3}
+    credential-key: ${CAMERA_CREDENTIAL_KEY:${JWT_SECRET:luan-zhixun-dev-secret-key-please-override-in-prod-32bytes}}
+  rag:
+    embedding-model: ${RAG_EMBEDDING_MODEL:text-embedding-v4}
+    embedding-dimensions: ${RAG_EMBEDDING_DIMENSIONS:1024}
+    max-file-mb: ${RAG_MAX_FILE_MB:20}
+    top-k: ${RAG_TOP_K:3}
+  ai:
+    mode: ${AI_MODE:real}           # sim=模拟(未接真实模型) / real=真实推理服务(默认真模型)
+    base-url: ${AI_BASE_URL:http://localhost:8300}
+    connect-timeout-ms: 5000
+    # 视觉模型首次推理需把权重载入显存（实测冷启动约 15s），再叠加可能的排队，
+    # 20s 会偶发 Read timed out 导致首帧丢失，故放宽到 90s。
+    read-timeout-ms: 90000
+    # 是否启用「视觉大模型复核」通道：开启后巡检帧会随消息一起送入 VL 模型；
+    vision-enabled: ${VISION_ENABLED:true}
+    review-enabled: ${AI_REVIEW_ENABLED:true}   # 双检第二检总开关(视觉大模型复核)
+    # 空帧(YOLO 零检出)是否也送视觉大模型独立查图 —— 兜住 YOLO 的漏检。
+    # 这才是完整的双检：有检出时防误报，零检出时防漏报。代价是每帧多几秒/几百 token。
+    review-empty-frame: ${AI_REVIEW_EMPTY_FRAME:true}
