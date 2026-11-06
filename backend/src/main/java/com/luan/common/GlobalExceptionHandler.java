@@ -1,12 +1,16 @@
 package com.luan.common;
 
+import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -38,10 +42,26 @@ public class GlobalExceptionHandler {
         return Result.fail(400, "图片不能超过10MB");
     }
 
+    /**
+     * 请求不存在的图片时，Spring 已把响应标记为 image/jpeg。
+     * 必须清空原响应头，否则 JSON 错误体无法写回。
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<Result<Void>> notFound(NoResourceFoundException e,
+                                                  HttpServletResponse response) {
+        response.reset();
+        return ResponseEntity.status(404)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Result.fail(404, "图片或资源不存在"));
+    }
+
     @ExceptionHandler(Exception.class)
-    public Result<Void> other(Exception e) {
+    public ResponseEntity<Result<Void>> other(Exception e, HttpServletResponse response) {
+        response.reset();
         log.error("unhandled", e);
-        return Result.fail(500, "服务器内部错误");
+        return ResponseEntity.status(500)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Result.fail(500, "服务器内部错误"));
     }
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);

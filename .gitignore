@@ -10,12 +10,18 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.venv/
+**/.venv/
 
-# Large model weights (distributed separately)
-models/**/*.pt
+# Local secrets (never commit API keys or database passwords)
+.env
+.env.*
+!.env.example
 
 # Presentation, video and submission artifacts
 ppt-work/
+video-work/
+camera-sim.zip
 *.pptx
 *.docx
 *.pdf

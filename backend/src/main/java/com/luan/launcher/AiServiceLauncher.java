@@ -41,10 +41,10 @@ public class AiServiceLauncher implements ApplicationRunner {
     @Value("${luan.ai.mode:real}")
     private String aiMode;
 
-    @Value("${luan.ai.python-exe:C:/Users/20528/AppData/Local/Programs/Python/Python310/python.exe}")
+    @Value("${luan.ai.python-exe:python}")
     private String pythonExe;
 
-    @Value("${luan.ai.service-dir:D:/luan-zhixun/ai-service}")
+    @Value("${luan.ai.service-dir:../ai-service}")
     private String serviceDir;
 
     @Value("${luan.ai.port:8300}")
@@ -56,9 +56,35 @@ public class AiServiceLauncher implements ApplicationRunner {
     /** 仅当我们自己拉起的进程才记录，关闭时只杀它 */
     private Process aiProcess;
 
+    /**
+     * 相对路径按 JVM 工作目录解析；再向父目录查找 ai-service，
+     * 兼容“从 backend 启动”和“从仓库根目录启动 JAR”两种方式。
+     */
+    private File resolveServiceDir() {
+        File configured = new File(serviceDir);
+        if (!configured.isAbsolute()) {
+            configured = new File(System.getProperty("user.dir"), serviceDir);
+        }
+        if (isServiceDir(configured)) {
+            return configured;
+        }
+        File cursor = new File(System.getProperty("user.dir")).getAbsoluteFile();
+        for (int i = 0; i < 4 && cursor != null; i++, cursor = cursor.getParentFile()) {
+            File candidate = new File(cursor, "ai-service");
+            if (isServiceDir(candidate)) {
+                return candidate;
+            }
+        }
+        return configured;
+    }
+
+    private boolean isServiceDir(File dir) {
+        return new File(dir, "main.py").isFile();
+    }
+
     /** 记录本启动拉起的 ai-service PID，用于重启/关闭时精准 kill，绝不误杀用户手动起的实例 */
     private Path pidFile() {
-        return new File(serviceDir, ".ai_launched_pid").toPath();
+        return new File(resolveServiceDir(), ".ai_launched_pid").toPath();
     }
 
     @Override
@@ -79,7 +105,7 @@ public class AiServiceLauncher implements ApplicationRunner {
             startService();
         } catch (Exception e) {
             log.error("[ai-service] 自动拉起失败, 请手动启动: cd {} && {} main.py | 原因: {}",
-                    serviceDir, pythonExe, e.getMessage());
+                    resolveServiceDir(), pythonExe, e.getMessage());
         }
     }
 
@@ -167,9 +193,9 @@ public class AiServiceLauncher implements ApplicationRunner {
     }
 
     private void startService() throws Exception {
-        File dir = new File(serviceDir);
+        File dir = resolveServiceDir();
         if (!dir.isDirectory()) {
-            throw new FileNotFoundException("ai-service 目录不存在: " + serviceDir);
+            throw new FileNotFoundException("ai-service 目录不存在: " + dir.getAbsolutePath());
         }
         ProcessBuilder pb = new ProcessBuilder(
                         pythonExe, "main.py")
@@ -211,7 +237,7 @@ public class AiServiceLauncher implements ApplicationRunner {
                 }
             }
             log.error("[ai-service] {} 秒内推理服务仍未就绪, 请检查日志 {}\\ai_service*.log",
-                    timeoutMs / 1000, serviceDir);
+                    timeoutMs / 1000, resolveServiceDir());
         }, "ai-service-ready-waiter");
         t.setDaemon(true);
         t.start();

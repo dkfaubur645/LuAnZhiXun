@@ -38,9 +38,20 @@ MySQL → AI 推理服务 8300 → Spring Boot 8081 → Web 8090 / HarmonyOS App
 
 ## 2. 快速启动
 
-本文命令以 Windows PowerShell 为例。项目根目录以 `D:\luan-zhixun` 为例，如果项目放在其他位置，请对应修改路径。
+本文命令以 Windows PowerShell 为例。以下命令均在仓库根目录执行，不依赖固定的盘符或安装路径。
 
-### 2.1 环境准备
+### 2.1 获取代码、模型与环境准备
+
+模型权重已放在仓库的 `models/damage/` 目录，并通过 Git LFS 管理。首次使用先安装 Git LFS 再克隆；已经克隆的项目若模型显示为文本指针，执行一次 `git lfs pull`：
+
+```powershell
+git lfs install
+git clone <你的 GitHub 仓库地址>
+cd <仓库目录>
+git lfs pull
+```
+
+模型会直接随仓库内容获取，不需要手工拖到任何文件夹。GitHub 不允许普通 Git 文件超过 100 MB，因此不要绕过 `.gitattributes` 直接上传 `best_m512.pt`。
 
 建议安装以下软件：
 
@@ -95,17 +106,19 @@ cmd /c "mysql -uroot -p luan_zhixun < sql\rag.sql"
 首次运行：
 
 ```powershell
-cd D:\luan-zhixun\ai-service
+cd ai-service
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 ```
 
-设置模型和运行设备：
+也可以直接双击仓库根目录的 `StartAIService.bat`。启动器会根据自身位置定位模型，不会因仓库换了盘符而失效。
+
+如需切换到轻量模型或使用 GPU，可选设置：
 
 ```powershell
-$env:DAMAGE_MODEL_PATH="D:\luan-zhixun\models\damage\best_m512.pt"
-$env:USE_CUDA="1"   # 没有 NVIDIA CUDA 环境时改成 0
+$env:DAMAGE_MODEL_PATH="models\damage\best_n.pt"
+$env:USE_CUDA="1"
 ```
 
 启动服务：
@@ -120,20 +133,21 @@ python -m uvicorn main:app --host 0.0.0.0 --port 8300
 Invoke-RestMethod http://localhost:8300/health
 ```
 
-`status=ok` 且 `models.damage.file_exists=true` 表示模型路径正确。第一次真实推理会加载权重，耗时可能比后续请求长。
+`status=ok` 且 `models.damage.ready=true` 表示模型可用。如果出现 `git lfs pull`，说明当前拿到的是 LFS 指针而不是真实权重。第一次真实推理会加载权重，耗时可能比后续请求长。
 
 说明：
 
 - 当前默认模型是 `models/damage/best_m512.pt`。
-- 如果 `file_exists=false`，检测请求会失败，不会返回伪造结果。
-- 后端可以自动拉起 AI 服务，但自动拉起的默认 Python 路径和项目路径是按当前开发机写的。换电脑时建议先手动启动 8300，后端检测到已有健康实例后会直接复用。
+- 模型路径默认根据 `ai-service/main.py` 的位置计算，从任何工作目录启动都能找到仓库内模型。
+- 如果 `ready=false`，检测请求会明确失败，不会返回伪造结果。
+- 后端可自动拉起 AI 服务；默认使用 `PATH` 中的 `python`，也可通过 `AI_PYTHON` 和 `AI_SERVICE_DIR` 覆盖。
 
 ### 2.4 启动业务后端
 
 首次构建：
 
 ```powershell
-cd D:\luan-zhixun\backend
+cd backend
 mvn -DskipTests package
 ```
 
@@ -146,6 +160,8 @@ $env:AI_MODE="real"
 $env:AI_BASE_URL="http://localhost:8300"
 $env:VISION_API_KEY="你的阿里云百炼 API Key"
 ```
+
+`VISION_API_KEY` 只放在当前终端环境变量、操作系统环境变量或 CI/CD Secret 中。不要写入 `application.yml`、源码、截图、命令行提交记录或 `.env` 文件后提交。公开仓库只保留空占位 `${VISION_API_KEY:}`。
 
 启动 JAR：
 
@@ -177,7 +193,7 @@ Invoke-RestMethod -Method Post `
 首次安装依赖：
 
 ```powershell
-cd D:\luan-zhixun\admin-vue
+cd admin-vue
 npm install
 ```
 
@@ -218,7 +234,7 @@ npm run build
 ### 2.6 运行 HarmonyOS 客户端
 
 1. 安装 DevEco Studio。
-2. 在 DevEco Studio 中打开 `D:\luan-zhixun\harmony`。
+2. 在 DevEco Studio 中打开仓库内的 `harmony` 目录。
 3. 等待项目 Sync 完成。
 4. 在 Device Manager 中创建或启动 API 20 模拟器。
 5. 选择 `entry` 模块并运行。
@@ -247,7 +263,7 @@ http://172.20.10.2:8081
 命令行构建 HAP：
 
 ```powershell
-cd D:\luan-zhixun\harmony
+cd harmony
 $env:DEVECO_SDK_HOME="D:\DevEco Studio\sdk"
 & "D:\DevEco Studio\tools\hvigor\bin\hvigorw.bat" `
   --mode module `
@@ -298,7 +314,7 @@ http://127.0.0.1:8899/index.html
 命令行方式仍然可用：
 
 ```powershell
-cd D:\luan-zhixun
+cd <仓库根目录>
 python simulate_camera.py --image-dir "你的图片文件夹" --base-url http://localhost:8081 --interval 3
 ```
 
@@ -307,7 +323,7 @@ python simulate_camera.py --image-dir "你的图片文件夹" --base-url http://
 只有使用真实 RTSP 或 HTTP 摄像头时才需要启动摄像头网关。
 
 ```powershell
-cd D:\luan-zhixun\camera-gateway
+cd camera-gateway
 python -m pip install -r requirements.txt
 python main.py
 ```
@@ -320,7 +336,7 @@ python main.py
 | 视频源 | `rtsp://用户名:密码@192.168.1.20:554/Streaming/Channels/101` |
 | 抽帧间隔 | 3 秒 |
 
-网关负责从摄像头拉流，Spring Boot 负责业务与检测。详细说明见 `docs\摄像头接入说明.md`。
+网关负责从摄像头拉流，Spring Boot 负责业务与检测。摄像头连接参数和管理方式可在 Web 管理后台的“监控设备”页面配置。
 
 ## 3. 文件夹说明
 
@@ -329,7 +345,7 @@ python main.py
 - 业务系统：`backend`、`admin-vue`、`harmony`
 - AI 能力：`ai-service`、`models`、`train`
 - 输入设备：`camera-sim`、`camera-gateway`
-- 数据与资料：`sql`、`docs`
+- 数据：`sql`
 
 | 文件夹 | 作用 | 主要内容 | 主要开发工具 |
 |---|---|---|---|
@@ -341,9 +357,7 @@ python main.py
 | `camera-gateway` | 真实摄像头拉流网关 | 从 RTSP/HTTP 视频源抽帧，并上传给 Spring Boot，默认端口 8400 | VS Code、Python、OpenCV |
 | `models` | 已训练的 YOLO 模型文件 | `models/damage/best_m512.pt` 是当前主模型，`best_n.pt` 是早期轻量模型 | 不需要编辑 |
 | `sql` | 数据库建表和升级脚本 | `init.sql` 创建核心业务表，`rag.sql` 创建知识库表，`alter_*.sql` 用于旧数据库升级 | MySQL Workbench、Navicat |
-| `docs` | 项目交付文档 | 需求文档、技术设计、接口文档、数据库设计、RAG 说明、摄像头接入、测试报告、许可证和答辩材料 | Markdown 编辑器、Word、PowerPoint |
 | `train` | 模型训练工程 | YOLO11m 训练脚本，包括数据增强、训练、验证和权重导出 | Python、Ultralytics |
-| `ppt-work` | 答辩 PPT 制作工作区 | 截图采集脚本、PPT 生成脚本、背景资源和渲染检查图片 | Node.js、Playwright、PowerPoint |
 | `__pycache__` | Python 自动生成的字节码缓存 | `*.pyc` 缓存文件 | Python 自动生成 |
 
 几个容易混淆的目录：
@@ -354,14 +368,16 @@ python main.py
 - `admin-vue/dist` 是 Web 生产构建结果，执行 `npm run build` 后生成。
 - `harmony/entry/build`、`harmony/.hvigor` 和 `harmony/oh_modules` 是 DevEco Studio 的构建与依赖目录。
 - `ai-service/.ai_launched_pid` 和 `ai_service.log` 是后端自动拉起 AI 服务时生成的运行文件。
-- `ppt-work` 只用于制作答辩材料，不参与 Web、后端、AI 或鸿蒙端的运行。
+- `ppt-work`、`video-work`、`camera-sim.zip` 是本地制作或重复打包产物，已被 `.gitignore` 排除，不属于运行源码。
 
 根目录重要文件：
 
 | 文件 | 作用 |
 |---|---|
 | `README.md` | 本文档 |
-| `.gitignore` | 排除日志、缓存、构建产物、上传图片和 IDE 配置 |
+| `.gitattributes` | 指定 Git LFS 权重和跨平台换行规则 |
+| `.gitignore` | 排除密钥、日志、缓存、构建产物和本地制作文件 |
+| `StartAIService.bat` | 一键启动 AI 推理服务 |
 | `StartCameraSim.bat` | 一键启动模拟摄像头网页 |
 | `simulate_camera.py` | 命令行模拟推流脚本 |
 
@@ -452,8 +468,9 @@ camera-gateway/
 
 ```text
 models/damage/
-├── best_m512.pt   当前默认模型，约 115 MB
-└── best_n.pt      早期轻量模型，可选
+├── README.md      模型用途、调用方式和许可说明
+├── best_m512.pt   当前默认模型，约 115 MB，使用 Git LFS
+└── best_n.pt      轻量模型，约 15 MB，使用 Git LFS
 
 sql/
 ├── init.sql       核心业务表
@@ -521,14 +538,14 @@ Embedding 远程服务不可用时，系统会使用本地向量和 BM25 回退�
 ### 6.1 后端
 
 ```powershell
-cd D:\luan-zhixun\backend
+cd backend
 mvn clean package
 ```
 
 ### 6.2 Web
 
 ```powershell
-cd D:\luan-zhixun\admin-vue
+cd admin-vue
 npm run build
 ```
 
@@ -537,7 +554,7 @@ npm run build
 推荐使用 DevEco Studio：
 
 ```text
-File → Open → D:\luan-zhixun\harmony
+File → Open → <仓库目录>\harmony
 Sync
 Run 'entry'
 ```
@@ -545,9 +562,9 @@ Run 'entry'
 ### 6.4 Python 服务语法检查
 
 ```powershell
-python -m py_compile D:\luan-zhixun\ai-service\main.py
-python -m py_compile D:\luan-zhixun\camera-gateway\main.py
-python -m py_compile D:\luan-zhixun\camera-sim\start.py
+python -m py_compile ai-service/main.py
+python -m py_compile camera-gateway/main.py
+python -m py_compile camera-sim/start.py
 ```
 
 ## 7. 接口概览
@@ -582,7 +599,7 @@ Authorization: Bearer <token>
 | POST | `/api/knowledge/search` | 检索测试 |
 | GET | `/api/stats/overview` | 统计数据 |
 
-完整接口字段见 `docs\接口文档.md`。
+完整接口字段可从各 Controller 的 DTO 和接口注解查看，也可以启动后访问 Spring Boot 注册的接口。
 
 ## 8. 配置项
 
@@ -597,12 +614,20 @@ backend\src\main\resources\application.yml
 | 环境变量 | 默认值 | 说明 |
 |---|---|---|
 | `DB_PASSWORD` | `123456` | MySQL 密码 |
+| `DB_HOST` | `localhost` | MySQL 地址 |
+| `DB_PORT` | `3307` | MySQL 端口；使用 3306 时设为 `3306` |
+| `DB_NAME` | `luan_zhixun` | 数据库名称 |
+| `DB_USERNAME` | `root` | 数据库用户名 |
 | `JWT_SECRET` | 开发默认值 | 生产环境必须覆盖 |
 | `AI_MODE` | `real` | `real` 调用真实推理服务 |
 | `AI_BASE_URL` | `http://localhost:8300` | YOLO 服务地址 |
+| `AI_PYTHON` | `python` | 后端自动拉起 AI 服务时使用的 Python 命令 |
+| `AI_SERVICE_DIR` | `../ai-service` | 相对后端工作目录的 AI 服务目录 |
+| `AI_USE_CUDA` | `1` | `1` 使用 CUDA，`0` 使用 CPU |
 | `VISION_API_KEY` | 空 | 视觉大模型 API Key |
 | `VISION_MODEL` | `qwen3.8-flash` | 视觉大模型 |
 | `VISION_BASE_URL` | DashScope 兼容端点 | 可替换其他兼容模型 |
+| `VISION_ENABLED` | `true` | 是否向视觉模型发送图片 |
 | `AI_REVIEW_ENABLED` | `true` | 是否启用大模型二次复核 |
 | `AI_REVIEW_EMPTY_FRAME` | `true` | 空帧是否也送大模型查漏检 |
 | `CAMERA_GATEWAY_URL` | `http://localhost:8400` | 真实摄像头网关地址 |
@@ -632,7 +657,7 @@ Web 管理后台通过 Vite 代理访问后端，HarmonyOS 端直接访问后端
 后端启动后运行：
 
 ```powershell
-cd D:\luan-zhixun\backend
+cd backend
 python test_api.py
 python test_admin_flow.py
 ```
@@ -654,7 +679,8 @@ python test_admin_flow.py
 | 问题 | 检查内容 |
 |---|---|
 | 登录失败 | MySQL 是否启动、数据库是否初始化、后端 8081 是否运行 |
-| 检测接口报模型未加载 | 8300 是否运行、`DAMAGE_MODEL_PATH` 是否指向 `best_m512.pt` |
+| 检测接口报模型未加载 | 8300 是否运行，访问 `/health` 查看 `ready` 和 `error` |
+| 模型提示 Git LFS 指针 | 在仓库根目录执行 `git lfs install` 和 `git lfs pull` |
 | AI 复核为空或失败 | `VISION_API_KEY` 是否配置、网络是否能访问 DashScope |
 | Web 登录后接口 502 | Vite 的 `BACKEND` 地址是否指向正确的 8081 |
 | 鸿蒙端请求失败 | `ApiClient.ets` 的地址是否为电脑局域网 IP，防火墙是否放行 8081 |
@@ -669,55 +695,39 @@ python test_admin_flow.py
 
 不要直接删除 `backend\uploads`。如需清空检测和工单数据，应先备份数据库与图片，再由项目负责人执行数据库清理脚本。
 
-## 11. 交接与打包
+## 11. 上传到 GitHub
 
-### 11.1 必须发送
+仓库已经用 `.gitattributes` 将模型权重交给 Git LFS。第一次上传前确认：
 
-```text
-backend/
-ai-service/
-admin-vue/
-harmony/
-camera-sim/
-camera-gateway/
-models/
-sql/
-docs/
-train/
-README.md
-.gitignore
-StartCameraSim.bat
-simulate_camera.py
+```powershell
+git lfs install
+git lfs track
+git check-attr filter models/damage/best_m512.pt models/damage/best_n.pt
 ```
 
-`admin-vue` 发送时排除 `node_modules` 和 `dist`。  
-`backend` 发送时排除 `target`；如果对方要直接运行现有数据，再附加 `backend\uploads`。  
-`harmony` 发送时排除 `.hvigor`、`oh_modules`、`entry\build` 和 `.idea`。
+`git check-attr filter` 对两个模型都应输出 `filter: lfs`。随后提交并推送：
 
-### 11.2 可直接运行版本
-
-可额外提供：
-
-```text
-backend\target\luan-backend-1.0.0.jar
-admin-vue\dist\
-harmony\entry\build\default\outputs\default\entry-default-unsigned.hap
-models\damage\best_m512.pt
-backend\uploads\（需要保留现有记录图片时）
+```powershell
+git add .
+git status --short
+git commit -m "整理开源仓库并加入模型权重"
+git remote add github <你的 GitHub 仓库地址>
+git push -u github main
 ```
 
-## 12. 文档索引
+如果已经存在名为 `github` 的远端，将 `git remote add` 改成 `git remote set-url github <你的 GitHub 仓库地址>`。
 
-- 系统架构：`docs\系统架构说明.md`
-- 产品需求：`docs\附件4：路安智巡需求文档.docx`
-- 技术设计：`docs\附件5：路安智巡技术设计.docx`
-- 接口说明：`docs\接口文档.md`
-- 数据库说明：`docs\数据库设计.md`
-- RAG 说明：`docs\RAG技术说明.md`
-- 摄像头接入：`docs\摄像头接入说明.md`
-- 测试报告：`docs\测试报告.md`
-- 数据与模型许可：`docs\数据集与模型许可证说明.md`
+上传前重点检查：
 
-## 13. 许可证
+- `backend/src/main/resources/application.yml` 中的 `VISION_API_KEY` 必须保持为空占位。
+- 不要把 `.env`、真实 Key、数据库密码、`backend/uploads` 或运行日志加入提交。
+- 两个 `.pt` 文件由 Git LFS 保存；GitHub 网页应显示为 LFS 文件，而不是普通二进制文件。
+- GitHub 网页的 “Download ZIP” 可能只包含 LFS 指针。需要直接运行时请使用 `git clone`，或克隆后执行 `git lfs pull`。
 
-RDD2022 数据集按原数据集许可仅用于学术研究和比赛。Ultralytics YOLO 权重遵循 AGPL-3.0，分发衍生模型前应确认比赛和开源合规要求。生产部署时请设置独立的 `JWT_SECRET`、`DB_PASSWORD` 和 `VISION_API_KEY`。
+如果已经误把真实 Key 提交，删除文件并不够，必须立即在云服务控制台吊销 Key，再清理 Git 历史。
+
+## 12. 数据与模型许可
+
+RDD2022 数据集按原数据集许可仅用于学术研究和比赛。Ultralytics YOLO 权重遵循 AGPL-3.0，分发衍生模型前应确认比赛和开源合规要求。模型的具体说明与校验信息见 `models/damage/README.md`。
+
+生产部署时请设置独立的 `JWT_SECRET`、`DB_PASSWORD`、`CAMERA_CREDENTIAL_KEY` 和 `VISION_API_KEY`。演示账号和默认密码只用于本地开发，公开部署前必须修改。

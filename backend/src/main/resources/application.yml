@@ -1,13 +1,24 @@
 server:
   port: 8081
 spring:
+  autoconfigure:
+    # Spring AI Starter 默认会创建语音、图片、Embedding 等多组 OpenAI Bean。
+    # 本项目仅使用视觉聊天模型；关闭这些无关 Bean，避免没有 VISION_API_KEY
+    # 时 openAiAudioSpeechModel 初始化失败并阻止整个后端启动。
+    exclude:
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiChatAutoConfiguration
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiEmbeddingAutoConfiguration
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiImageAutoConfiguration
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiModerationAutoConfiguration
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiAudioSpeechAutoConfiguration
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiAudioTranscriptionAutoConfiguration
   servlet:
     multipart:
       max-file-size: 10MB
       max-request-size: 12MB
   datasource:
-    url: jdbc:mysql://localhost:3306/luan_zhixun?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
-    username: root
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3307}/${DB_NAME:luan_zhixun}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:123456}   # 本地开发默认值, 部署时用环境变量覆盖
   # ===== Spring AI：视觉大模型复核层（业务代码只依赖 ChatClient 抽象）=====
   ai:
@@ -50,6 +61,9 @@ luan:
   ai:
     mode: ${AI_MODE:real}           # sim=模拟(未接真实模型) / real=真实推理服务(默认真模型)
     base-url: ${AI_BASE_URL:http://localhost:8300}
+    python-exe: ${AI_PYTHON:python}
+    service-dir: ${AI_SERVICE_DIR:../ai-service}
+    use-cuda: ${AI_USE_CUDA:1}
     connect-timeout-ms: 5000
     # 视觉模型首次推理需把权重载入显存（实测冷启动约 15s），再叠加可能的排队，
     # 20s 会偶发 Read timed out 导致首帧丢失，故放宽到 90s。

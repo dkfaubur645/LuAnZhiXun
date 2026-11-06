@@ -3,26 +3,29 @@
 路安智巡 - 道路病害模型【升级版】训练脚本 (RDD2022 -> YOLO11m)
 目标: 在 RTX 4060 8GB 上用 yolo11m 把检测精度/召回率推到更高水平。
 运行:
-  C:/Users/20528/AppData/Local/Programs/Python/Python310/python.exe D:/luan-zhixun/train/train_damage_m.py
+  python train/train_damage_m.py
+  RDD_DATA / PRETRAINED_WEIGHT 环境变量可覆盖默认数据与预训练权重路径。
 说明:
   - 用本地已有的 yolo11m.pt (40MB) 作预训练权重
   - imgsz=512 / batch=8 / amp=True: 8GB 显存安全, 实测应 < 7.5GB
   - copy_paste=0.5 + close_mosaic=15: 针对道路小目标(裂缝)提升召回
-  - 输出 best.pt 复制到 D:/luan-zhixun/models/damage/best_m.pt (保留 n 版为 best_n.pt)
+  - 输出 best.pt 复制到 models/damage/best_m.pt (保留 n 版为 best_n.pt)
 """
 import os
 import time
 import shutil
+from pathlib import Path
 
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 
 from ultralytics import YOLO
 
-DATA = "D:/RDD2022/yolo/data.yaml"
-WEIGHT = "D:/RDD2022/权重/yolo11m.pt"
-PROJECT = "D:/luan-zhixun/train/runs"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+DATA = Path(os.environ.get("RDD_DATA", PROJECT_ROOT / "train" / "RDD2022" / "yolo" / "data.yaml"))
+WEIGHT = Path(os.environ.get("PRETRAINED_WEIGHT", PROJECT_ROOT / "train" / "yolo11m.pt"))
+PROJECT = PROJECT_ROOT / "train" / "runs"
 NAME = "damage_m100"
-OUT_DIR = "D:/luan-zhixun/models/damage"
+OUT_DIR = PROJECT_ROOT / "models" / "damage"
 
 EPOCHS = 100
 IMGSZ = 512
@@ -40,10 +43,10 @@ def main():
     print(f"  copy_paste=0.5 close_mosaic=15 (小目标召回增强)")
     print("=" * 60)
 
-    model = YOLO(WEIGHT)
+    model = YOLO(str(WEIGHT))
 
     results = model.train(
-        data=DATA,
+        data=str(DATA),
         epochs=EPOCHS,
         imgsz=IMGSZ,
         batch=BATCH,
@@ -58,7 +61,7 @@ def main():
         seed=42,
         copy_paste=0.5,      # 小目标增强: 复制粘贴正样本
         close_mosaic=15,     # 比默认更晚关闭 mosaic, 小目标学得更好
-        project=PROJECT,
+        project=str(PROJECT),
         name=NAME,
         exist_ok=True,
         save=True,
@@ -67,21 +70,21 @@ def main():
         verbose=True,
     )
 
-    best = os.path.join(PROJECT, NAME, "weights", "best.pt")
+    best = PROJECT / NAME / "weights" / "best.pt"
     print("=" * 60)
     print("训练完成")
     print(f"  best.pt: {best}")
     print(f"  耗时: {(time.time() - t0) / 3600:.2f} 小时")
 
-    if os.path.exists(best):
-        os.makedirs(OUT_DIR, exist_ok=True)
-        dst = os.path.join(OUT_DIR, "best_m.pt")
+    if best.exists():
+        OUT_DIR.mkdir(parents=True, exist_ok=True)
+        dst = OUT_DIR / "best_m.pt"
         shutil.copy2(best, dst)
         print(f"  已复制为: {dst}")
 
         # 独立验证, 输出 mAP 与各类 AP
-        m = YOLO(dst)
-        metrics = m.val(data=DATA, imgsz=IMGSZ, batch=BATCH, device=DEVICE, split="val")
+        m = YOLO(str(dst))
+        metrics = m.val(data=str(DATA), imgsz=IMGSZ, batch=BATCH, device=DEVICE, split="val")
         try:
             map50 = float(metrics.box.map50)
             map5095 = float(metrics.box.map)

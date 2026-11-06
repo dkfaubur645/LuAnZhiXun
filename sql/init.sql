@@ -2,7 +2,7 @@
 -- 路安智巡 数据库初始化脚本 v1.0
 -- MySQL 8.0 / utf8mb4
 -- 执行: mysql -uroot -p < sql/init.sql
--- 演示账号由后端启动时自动创建 (见 DemoDataSeeder), 密码均为 123456
+-- 演示账号由后端启动时自动创建 (见 DemoDataSeeder), 密码均为 Luan2026
 -- ============================================
 CREATE DATABASE IF NOT EXISTS luan_zhixun DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 USE luan_zhixun;
